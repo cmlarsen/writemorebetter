@@ -1,0 +1,235 @@
+name: .NET
+
+# The .NET binding: the writemorebetter-swift cdylib for every runtime identifier, packed with the
+# committed uniffi-bindgen-cs C# into WriteMoreBetter.<version>.nupkg and
+# writemorebetter-dotnet-<version>.zip, then smoke-tested from the package on Windows and macOS.
+# CI runs it on PRs that touch the binding; the Release workflow calls it (workflow_call) with
+# the release's version, toolchain and data, and publishes what it uploads. See
+# scripts/build-dotnet.sh and docs/RELEASING.md.
+
+on:
+  workflow_call:
+    inputs:
+      version:
+        description: 'The release version (must equal the crates'' version)'
+        required: true
+        type: string
+      toolchain:
+        description: 'Rust toolchain for the native builds'
+        required: true
+        type: string
+      data-artifact:
+        description: 'Name of an artifact of this run holding writemorebetter-data-*.zip'
+        required: true
+        type: string
+  push:
+    branches:
+      - main
+  pull_request:
+    paths:
+      - 'swift/**'
+      - 'dotnet/**'
+      - 'nlprule/**'
+      - 'style/**'
+      - 'Cargo.lock'
+      - 'scripts/build-dotnet.sh'
+      - '.github/workflows/dotnet.yml'
+
+# Only PR runs cancel each other; a release's call must never be cancelled by another run.
+concurrency:
+  group: dotnet-${{ github.event_name }}-${{ github.event.pull_request.number || github.ref }}-${{ inputs.version }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+env:
+  UNIFFI_BINDGEN_CS_TAG: v0.12.0+v0.32.0
+  DOTNET_CLI_TELEMETRY_OPTOUT: '1'
+  DOTNET_NOLOGO: '1'
+
+jobs:
+  # CI only: the data the smoke test loads, from the cached data build. A release passes its own.
+  data:
+    name: Build data
+    if: inputs.data-artifact == ''
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: dtolnay/rust-toolchain@stable
+
+      - uses: Swatinem/rust-cache@v2
+        with:
+          save-if: ${{ github.ref == 'refs/heads/main' }}
+
+      - name: Build data (pinned LanguageTool 6.6)
+        uses: ./.github/actions/build-data
+
+      - name: Package the data like a release
+        run: cd dist/data && zip -q "$GITHUB_WORKSPACE/writemorebetter-data-ci.zip" en_tokenizer.bin en_rules.bin
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: dotnet-ci-data
+          path: writemorebetter-data-ci.zip
+          if-no-files-found: error
+
+  native:
+    name: Build native (${{ matrix.rid }})
+    strategy:
+      matrix:
+        include:
+          # MSVC; the script links the C runtime statically.
+          - { rid: win-x64, os: windows-2025, target: x86_64-pc-windows-msvc }
+          - { rid: win-arm64, os: windows-11-arm, target: aarch64-pc-windows-msvc }
+          - { rid: osx-arm64, os: macos-15, target: aarch64-apple-darwin }
+          # The oldest supported Ubuntu image, for the oldest glibc baseline.
+          - { rid: linux-x64, os: ubuntu-22.04, target: x86_64-unknown-linux-gnu, bindings: true }
+    runs-on: ${{ matrix.os }}
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          toolchain: ${{ inputs.toolchain || 'stable' }}
+          targets: ${{ matrix.target }}
+
+      - uses: Swatinem/rust-cache@v2
+        with:
+          key: dotnet-${{ matrix.rid }}
+          save-if: ${{ github.ref == 'refs/heads/main' }}
+
+      - name: Cache uniffi-bindgen-cs
+        if: matrix.bindings
+        id: bindgen-cache
+        uses: actions/cache@v4
+        with:
+          path: ~/.cargo/bin/uniffi-bindgen-cs
+          key: uniffi-bindgen-cs-${{ env.UNIFFI_BINDGEN_CS_TAG }}-${{ matrix.os }}
+
+      - name: Install uniffi-bindgen-cs
+        if: matrix.bindings && steps.bindgen-cache.outputs.cache-hit != 'true'
+        run: |
+          cargo install uniffi-bindgen-cs --locked \
+            --git https://github.com/NordSecurity/uniffi-bindgen-cs --tag "$UNIFFI_BINDGEN_CS_TAG"
+
+      # This leg also regenerates the C# from its library: the committed bindings must be
+      # exactly what uniffi-bindgen-cs emits for this tree.
+      - name: Build the library and regenerate the bindings
+        if: matrix.bindings
+        run: |
+          scripts/build-dotnet.sh bindings
+          git diff --exit-code -- dotnet/WriteMoreBetter/Generated
+
+      - name: Build the library
+        if: ${{ !matrix.bindings }}
+        run: scripts/build-dotnet.sh native ${{ matrix.rid }}
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: dotnet-native-${{ matrix.rid }}
+          path: dotnet/WriteMoreBetter/runtimes/${{ matrix.rid }}/native/
+          if-no-files-found: error
+
+  package:
+    name: Package
+    needs: native
+    runs-on: ubuntu-24.04
+    outputs:
+      version: ${{ steps.version.outputs.version }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: '8.0.x'
+
+      - name: Resolve the version
+        id: version
+        env:
+          VERSION: ${{ inputs.version }}
+        run: |
+          if [ -z "$VERSION" ]; then
+            VERSION=$(sed -n 's/^version = "\(.*\)"/\1/p' swift/Cargo.toml | head -n1)
+          fi
+          echo "version=$VERSION" >> "$GITHUB_OUTPUT"
+
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: dotnet-native-*
+          path: native-artifacts
+
+      - name: Stage the native libraries
+        run: |
+          set -euo pipefail
+          for dir in native-artifacts/dotnet-native-*; do
+            rid=${dir#native-artifacts/dotnet-native-}
+            mkdir -p "dotnet/WriteMoreBetter/runtimes/$rid/native"
+            cp "$dir"/* "dotnet/WriteMoreBetter/runtimes/$rid/native/"
+          done
+          find dotnet/WriteMoreBetter/runtimes -type f | sort
+
+      - name: Pack
+        run: scripts/build-dotnet.sh pack "${{ steps.version.outputs.version }}" dist/dotnet
+
+      # Every RID must be in both archives.
+      - name: Check the archives
+        run: |
+          set -euo pipefail
+          version="${{ steps.version.outputs.version }}"
+          for rid_lib in win-x64/native/writemorebetter_swift.dll win-arm64/native/writemorebetter_swift.dll \
+                         osx-arm64/native/libwritemorebetter_swift.dylib linux-x64/native/libwritemorebetter_swift.so; do
+            unzip -l "dist/dotnet/WriteMoreBetter.$version.nupkg" | grep -q " runtimes/$rid_lib\$"
+            unzip -l "dist/dotnet/writemorebetter-dotnet-$version.zip" | grep -q " runtimes/$rid_lib\$"
+          done
+          unzip -l "dist/dotnet/WriteMoreBetter.$version.nupkg" | grep -q ' lib/net8.0/WriteMoreBetter.dll$'
+          unzip -l "dist/dotnet/writemorebetter-dotnet-$version.zip" | grep -q ' bindings/writemorebetter_swift.cs$'
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: writemorebetter-dotnet-${{ steps.version.outputs.version }}
+          path: |
+            dist/dotnet/WriteMoreBetter.*.nupkg
+            dist/dotnet/writemorebetter-dotnet-*.zip
+          if-no-files-found: error
+
+  smoke:
+    name: Smoke test (${{ matrix.rid }})
+    needs: [data, package]
+    # `data` is skipped when a release passes its own data; run anyway unless something failed.
+    if: ${{ !cancelled() && !failure() }}
+    strategy:
+      matrix:
+        include:
+          - { rid: win-x64, os: windows-2025 }
+          - { rid: win-arm64, os: windows-11-arm }
+          - { rid: osx-arm64, os: macos-15 }
+          - { rid: linux-x64, os: ubuntu-24.04 }
+    runs-on: ${{ matrix.os }}
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: '8.0.x'
+
+      - uses: actions/download-artifact@v4
+        with:
+          name: writemorebetter-dotnet-${{ needs.package.outputs.version }}
+          path: dist/dotnet
+
+      - uses: actions/download-artifact@v4
+        with:
+          name: ${{ inputs.data-artifact || 'dotnet-ci-data' }}
+          path: data-artifacts
+
+      - name: Unpack the data
+        shell: pwsh
+        run: Expand-Archive -Path (Get-Item data-artifacts/writemorebetter-data-*.zip).FullName -DestinationPath data-dotnet
+
+      - name: Restore the package and run the smoke test
+        run: scripts/build-dotnet.sh test data-dotnet dist/dotnet

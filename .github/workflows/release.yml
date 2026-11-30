@@ -7,7 +7,8 @@ name: Release
 # workflow rewrites those literals, tags that commit and creates the release itself. Run a dry
 # run first. See docs/RELEASING.md.
 #
-# Tags are plain `X.Y.Z` (no `v`), matching the tag style SwiftPM needs. The Python package is
+# Tags are plain `X.Y.Z` (no `v`), matching the tag style SwiftPM needs. Every cargo build is
+# --locked against the committed Cargo.lock. The Python package is
 # not built here yet; run the Python workflow by hand for wheels.
 on:
   workflow_dispatch:
@@ -200,11 +201,11 @@ jobs:
           node-version: '22'
 
       - name: Build the wasm crate
-        run: cargo build --release --target wasm32-unknown-unknown -p writemorebetter-wasm
+        run: cargo build --locked --release --target wasm32-unknown-unknown -p writemorebetter-wasm
 
       # The wasm-bindgen CLI has to match the wasm-bindgen crate version exactly (the schema
-      # version is checked), and Cargo.lock is not committed, so read it from the lockfile the
-      # build just resolved instead of pinning a literal that drifts.
+      # version is checked), so read it from the committed Cargo.lock instead of pinning a
+      # literal that drifts.
       - name: Resolve the wasm-bindgen version
         id: bindgen
         run: echo "version=$(cargo pkgid wasm-bindgen | sed 's/.*@//')" >> "$GITHUB_OUTPUT"
@@ -297,11 +298,24 @@ jobs:
       - name: Resolve and build the package as an app would
         run: scripts/consumer-check.sh --zip dist-artifacts/WriteMoreBetterFFI.xcframework.zip --data-dir data-consumer --version "${{ needs.validate.outputs.version }}"
 
+  # The .NET binding: the cdylib for win-x64, win-arm64, osx-arm64 and linux-x64, packed with
+  # the committed uniffi-bindgen-cs C# into WriteMoreBetter.<version>.nupkg and
+  # writemorebetter-dotnet-<version>.zip, and smoke-tested from the package against this
+  # release's data on Windows (x64, arm64), macOS and Linux. See .github/workflows/dotnet.yml.
+  dotnet:
+    name: .NET
+    needs: [validate, build-data]
+    uses: ./.github/workflows/dotnet.yml
+    with:
+      version: ${{ needs.validate.outputs.version }}
+      toolchain: 1.99.0
+      data-artifact: writemorebetter-data-${{ needs.validate.outputs.version }}
+
   publish:
     name: Publish release
     # Every check runs before anything is committed, tagged or published, so a failed run
     # leaves nothing to roll back and a dry run is only needed to rehearse workflow changes.
-    needs: [validate, build-data, build-xcframework, build-web, consumer-check]
+    needs: [validate, build-data, build-xcframework, build-web, consumer-check, dotnet]
     if: needs.validate.outputs.dry_run != 'true'
     runs-on: ubuntu-24.04
     steps:
@@ -328,6 +342,12 @@ jobs:
         uses: actions/download-artifact@v4
         with:
           name: writemorebetter-web-${{ needs.validate.outputs.version }}
+          path: release-assets
+
+      - name: Download the .NET binding
+        uses: actions/download-artifact@v4
+        with:
+          name: writemorebetter-dotnet-${{ needs.validate.outputs.version }}
           path: release-assets
 
       - name: Stage the binary target url and checksum, tag and publish
@@ -360,8 +380,9 @@ jobs:
             exit 1
           fi
 
-          # Checksums of the published archives (data, XCFramework, web), next to the assets.
-          ( cd release-assets && sha256sum *.zip ) > release-assets/SHA256SUMS
+          # Checksums of the published archives (data, XCFramework, web, .NET zip and
+          # nupkg), next to the assets.
+          ( cd release-assets && sha256sum *.zip *.nupkg ) > release-assets/SHA256SUMS
 
           git config user.name "writemorebetter release bot"
           git config user.email "release-bot@users.noreply.github.com"
@@ -374,7 +395,7 @@ jobs:
           git tag "$version"
           git push origin "refs/tags/$version"
 
-          gh release create "$version" release-assets/*.zip release-assets/SHA256SUMS NOTICE \
+          gh release create "$version" release-assets/*.zip release-assets/*.nupkg release-assets/SHA256SUMS NOTICE \
             --repo "$REPOSITORY" \
             --title "writemorebetter $version" \
             --notes-file notes.md

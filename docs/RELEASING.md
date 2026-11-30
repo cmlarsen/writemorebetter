@@ -15,12 +15,14 @@ binary target URL.
 | `writemorebetter-data-<version>.zip` | `scripts/build-data.sh` on ubuntu-latest — the two LGPL-2.1 data binaries (`en_tokenizer.bin`, `en_rules.bin`) with `SHA256SUMS`, `README.md` and `LICENSE-LGPL-2.1.txt` |
 | `WriteMoreBetterFFI.xcframework.zip` | `scripts/build-xcframework.sh` on macos-15 — the SwiftPM binary target |
 | `writemorebetter-web-<version>.zip` | the `wasm` crate on ubuntu-24.04 — `wasm-bindgen --target web` output (`writemorebetter_wasm.js`, `writemorebetter_wasm_bg.wasm`) shrunk with `wasm-opt -Oz`, for browsers and Web Workers; it loads the data zip's binaries at runtime |
-| `SHA256SUMS` | sha256 of the three zip archives |
+| `WriteMoreBetter.<version>.nupkg` | `.github/workflows/dotnet.yml` (called by the Release workflow) — the `net8.0` .NET binding compiled from the committed uniffi-bindgen-cs C#, with the `writemorebetter-swift` cdylib under `runtimes/<rid>/native/` for `win-x64` and `win-arm64` (windows-2025 and windows-11-arm, MSVC, static CRT), `osx-arm64` (macos-15) and `linux-x64` (ubuntu-22.04) |
+| `writemorebetter-dotnet-<version>.zip` | the same job — `bindings/writemorebetter_swift.cs` (the generated C#), `runtimes/<rid>/native/*` for every RID, `NOTICE`, `LICENSE-MIT`, `LICENSE-APACHE` and `licenses/` |
+| `SHA256SUMS` | sha256 of the five archives (the four zips and the nupkg) |
 
-All three builds use the same pinned Rust toolchain (`1.99.0`), which is an input to the
-reproducible artifacts. The data binaries are **not** inside the XCFramework or web zip: the
+Every build uses the same pinned Rust toolchain (`1.99.0`) and runs `--locked` against the
+committed `Cargo.lock`; both are inputs to the reproducible artifacts. The data binaries are **not** inside the XCFramework or web zip: the
 checker loads them from disk (or, on the web, from bytes the page fetches), so an app ships
-them as resources. The web build's wasm-bindgen CLI version is read from the resolved
+them as resources. The web build's wasm-bindgen CLI version is read from
 `Cargo.lock`, because it has to match the `wasm-bindgen` crate exactly, and binaryen is pinned
 in the workflow.
 
@@ -54,7 +56,18 @@ exactly like the unoptimized one, see `wasm/web-smoke.mjs`) and the **Consumer c
 a tiny app that loads the data and calls `check`. If any of them fails, nothing is committed,
 tagged or published; fix the cause and dispatch again.
 
-A dry run (`-f dry_run=true`) builds everything and uploads the three zip archives as workflow
+The **.NET** jobs (`.github/workflows/dotnet.yml`, also run by CI on PRs that touch the
+binding) build the cdylib for each RID with `scripts/build-dotnet.sh native <rid>`; the
+`linux-x64` leg also regenerates the C# with uniffi-bindgen-cs `v0.12.0+v0.32.0`
+(`scripts/build-dotnet.sh bindings`) and fails if it differs from the committed
+`dotnet/WriteMoreBetter/Generated/`. `scripts/build-dotnet.sh pack` then packs the nupkg and the
+zip, and the smoke test (`dotnet/WriteMoreBetter.Tests`, xUnit) restores the nupkg from a local
+folder the way an app does and checks a paragraph against the release's data on win-x64,
+win-arm64, osx-arm64 and linux-x64: a known LanguageTool hit at the right UTF-16 offsets after
+an emoji, curly quotes, an em dash, an ellipsis and U+2028.
+
+A dry run (`-f dry_run=true`) builds everything and uploads the archives (data, XCFramework,
+web and `writemorebetter-dotnet-<version>`, which holds the .NET zip and nupkg) as workflow
 artifacts without committing, tagging or publishing. It is only needed to rehearse a change to
 `release.yml` itself, and may be dispatched from a branch (`--ref <branch>`); a real release
 refuses to run from anything but `main`.
@@ -71,15 +84,15 @@ The `publish` job, only when `dry_run` is false:
 4. pushes that commit to `main` — if `main` moved while the artifacts were being built the
    push is rejected (non-fast-forward) and nothing is tagged or released,
 5. tags the commit `<version>` and pushes the tag,
-6. creates the GitHub release on the tag with the three zips, `SHA256SUMS`, `NOTICE` and the
-   changelog section as the notes.
+6. creates the GitHub release on the tag with the four zips, the nupkg, `SHA256SUMS`, `NOTICE`
+   and the changelog section as the notes.
 
-The XCFramework, data and web zips all carry `NOTICE` and the third-party license texts
+The XCFramework, data, web and .NET zips (and the nupkg) all carry `NOTICE` and the third-party license texts
 (`licenses/`, copied from `style/data/licenses/`, including `cmudict.txt`, `varcon.txt` and
-`WordNet-LICENSE`) at their root, next to the XCFramework, the data binaries or the web build's
-two files. The CMUdict, VarCon and WordNet licenses require binary redistributions to reproduce
-their notices in materials provided with the distribution, and the XCFramework and the web
-build compile in the style crate's CMUdict, regional-spelling, emotion, hidden-verbs and filler
+`WordNet-LICENSE`) at their root, next to the XCFramework, the data binaries, the web build's
+two files or the .NET binding. The CMUdict, VarCon and WordNet licenses require binary redistributions to reproduce
+their notices in materials provided with the distribution, and the XCFramework, the web
+build and the .NET native libraries compile in the style crate's CMUdict, regional-spelling, emotion, hidden-verbs and filler
 tables. SwiftPM ignores the extra files when it resolves the binary target.
 
 ## Python packages
@@ -102,6 +115,9 @@ gh release download 0.7.0 --repo cmlarsen/writemorebetter -p WriteMoreBetterFFI.
 swift package compute-checksum WriteMoreBetterFFI.xcframework.zip   # must equal Package.swift's checksum
 shasum -a 256 WriteMoreBetterFFI.xcframework.zip                    # must equal the SHA256SUMS entry
 ```
+
+The .NET assets are checked the same way: `shasum -a 256 WriteMoreBetter.0.7.0.nupkg
+writemorebetter-dotnet-0.7.0.zip` must equal their `SHA256SUMS` entries.
 
 `swift package compute-checksum` is the authority for `Package.swift`'s checksum; `SHA256SUMS`
 is the plain-file digest printed next to the assets.

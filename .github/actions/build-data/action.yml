@@ -30,7 +30,7 @@ runs:
         key: >-
           wmb-data-v1-${{ runner.os }}-${{ hashFiles('scripts/build-data.sh', 'build/**',
           'nlprule/src/**', 'nlprule/build.rs', 'nlprule/configs/**', 'nlprule/Cargo.toml',
-          'srx/**', 'Cargo.toml', 'binaries/**') }}
+          'srx/**', 'Cargo.toml', 'Cargo.lock', 'binaries/**') }}
 
     - if: steps.data.outputs.cache-hit != 'true'
       uses: actions/setup-python@v5
