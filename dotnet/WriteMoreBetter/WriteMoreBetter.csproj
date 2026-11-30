@@ -1,0 +1,41 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <!--
+    The .NET binding of writemorebetter. Generated/ holds the C# that uniffi-bindgen-cs emits
+    from the writemorebetter-swift cdylib (scripts/build-dotnet.sh bindings; never hand-edited),
+    and runtimes/<rid>/native/ the native libraries scripts/build-dotnet.sh native stages.
+    `scripts/build-dotnet.sh pack` packs both. The LGPL-2.1 data binaries are not part of the
+    package: the app ships them and passes their paths to the Checker constructor.
+  -->
+  <PropertyGroup>
+    <TargetFramework>net8.0</TargetFramework>
+    <RootNamespace>WriteMoreBetter</RootNamespace>
+    <AssemblyName>WriteMoreBetter</AssemblyName>
+    <Nullable>enable</Nullable>
+    <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
+    <!-- The generated code is not ours to lint. -->
+    <NoWarn>$(NoWarn);CS1591;CS8618;CS8625;CS0618</NoWarn>
+    <GenerateDocumentationFile>false</GenerateDocumentationFile>
+    <Deterministic>true</Deterministic>
+
+    <!-- Overridden with -p:Version by scripts/build-dotnet.sh pack. -->
+    <Version>0.0.0-dev</Version>
+    <PackageId>WriteMoreBetter</PackageId>
+    <Authors>Caleb Larsen</Authors>
+    <Description>English grammar, spelling and style checking without a JVM: .NET bindings for writemorebetter, which runs LanguageTool's open English rules natively. The data binaries (writemorebetter-data-&lt;version&gt;.zip, LGPL-2.1) are a separate release asset. Bundles third-party data under its own licenses; see NOTICE.</Description>
+    <PackageLicenseExpression>MIT OR Apache-2.0</PackageLicenseExpression>
+    <PackageProjectUrl>https://github.com/cmlarsen/writemorebetter</PackageProjectUrl>
+    <RepositoryUrl>https://github.com/cmlarsen/writemorebetter</RepositoryUrl>
+    <PackageTags>grammar;spelling;spellcheck;proofreading;nlp</PackageTags>
+    <IncludeSymbols>false</IncludeSymbols>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <None Include="runtimes/**/native/*" Pack="true" PackagePath="runtimes/" />
+    <None Include="../../NOTICE" Pack="true" PackagePath="" />
+    <None Include="../../LICENSE-MIT" Pack="true" PackagePath="" />
+    <None Include="../../LICENSE-APACHE" Pack="true" PackagePath="" />
+    <None Include="../../style/data/licenses/*" Pack="true" PackagePath="licenses/" />
+  </ItemGroup>
+
+</Project>

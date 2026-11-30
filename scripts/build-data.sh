@@ -128,7 +128,7 @@ cp -r build/builtin-data/en/. "$build_dir/builtin/"
 
 # --- compile the two binaries -------------------------------------------------
 mkdir -p "$out_dir"
-cargo run --release --all-features --bin compile -- \
+cargo run --locked --release --all-features --bin compile -- \
     --build-dir "$build_dir" \
     --tokenizer-out "$out_dir/en_tokenizer.bin" \
     --rules-out "$out_dir/en_rules.bin"

@@ -1,5 +1,4 @@
 target/
-Cargo.lock
 .DS_Store
 __pycache__/
 .vscode
@@ -18,6 +17,12 @@ dist/
 storage/
 *.bin
 *.bin.gz
+
+# .NET build products and the native libraries scripts/build-dotnet.sh stages
+dotnet/**/bin/
+dotnet/**/obj/
+dotnet/WriteMoreBetter/runtimes/
+dotnet/.packages/
 
 # wasm-bindgen / wasm-opt output
 wasm/pkg/

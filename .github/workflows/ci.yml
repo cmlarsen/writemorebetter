@@ -64,13 +64,13 @@ jobs:
         run: cargo build --target wasm32-unknown-unknown --no-default-features --features regex-fancy -p nlprule
 
       - name: Lint with clippy
-        run: cargo clippy --workspace --exclude writemorebetter-python --all-features
+        run: cargo clippy --locked --workspace --exclude writemorebetter-python --all-features
 
       - name: Test
         run: cargo test --workspace --exclude writemorebetter-python --all-features --release
 
-      # The CLI must match the resolved wasm-bindgen crate exactly (its schema version is
-      # checked), and Cargo.lock is not committed, so read the version the build resolved.
+      # The CLI must match the locked wasm-bindgen crate exactly (its schema version is
+      # checked), so read the version from Cargo.lock instead of pinning a literal that drifts.
       - name: Resolve the wasm-bindgen version
         id: bindgen
         run: echo "version=$(cargo pkgid wasm-bindgen | sed 's/.*@//')" >> "$GITHUB_OUTPUT"

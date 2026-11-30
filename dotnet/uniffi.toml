@@ -1,0 +1,8 @@
+# uniffi-bindgen-cs settings for the .NET binding; scripts/build-dotnet.sh passes this file
+# with --config. The cdylib is the writemorebetter-swift crate (the same library the
+# XCFramework wraps), so the native file is writemorebetter_swift.dll /
+# libwritemorebetter_swift.dylib / libwritemorebetter_swift.so.
+[bindings.csharp]
+namespace = "WriteMoreBetter"
+access_modifier = "public"
+cdylib_name = "writemorebetter_swift"

@@ -59,7 +59,7 @@ build_slice() {
         *-apple-ios*) slice_env=("IPHONEOS_DEPLOYMENT_TARGET=${IPHONEOS_MIN}") ;;
     esac
     env ${slice_env[@]+"${slice_env[@]}"} \
-        cargo rustc --profile "$PROFILE" -p "$CRATE" --lib --target "$target" -- \
+        cargo rustc --locked --profile "$PROFILE" -p "$CRATE" --lib --target "$target" -- \
         -C strip=none \
         -C "link-arg=-Wl,-install_name,@rpath/${FFI_NAME}.framework/${FFI_NAME}" \
         -C "link-arg=-Wl,-x" -C "link-arg=-Wl,-S" \
@@ -144,7 +144,7 @@ build_slice aarch64-apple-ios-sim
 build_slice x86_64-apple-ios
 
 echo "==> generating Swift bindings and modulemap"
-cargo run --profile "$PROFILE" -p "$CRATE" --features cli --bin uniffi-bindgen -- \
+cargo run --locked --profile "$PROFILE" -p "$CRATE" --features cli --bin uniffi-bindgen -- \
     "$(slice_lib aarch64-apple-darwin)" "$GENERATED" \
     --swift-sources --headers --modulemap --xcframework \
     --module-name "$FFI_NAME" --modulemap-filename module.modulemap
