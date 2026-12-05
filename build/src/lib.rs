@@ -513,7 +513,7 @@ impl BinaryBuilder {
     /// ```rust
     /// # use nlprule_build::BinaryBuilder;
     /// # use std::io::Write;
-    /// # let tempdir = tempdir::TempDir::new("builder_test")?;
+    /// # let tempdir = tempfile::Builder::new().prefix("builder_test").tempdir()?;
     /// # let tempdir = tempdir.path();
     /// #
     /// # let mut builder = BinaryBuilder::new(&["en"], tempdir).version("0.3.0");
@@ -568,7 +568,7 @@ mod tests {
     #[test]
     fn getting_binary_works() -> Result<()> {
         // this is nice to keep roughly in sync with the latest released version but it is not necessary
-        let tempdir = tempdir::TempDir::new("build_dir")?;
+        let tempdir = tempfile::Builder::new().prefix("build_dir").tempdir()?;
         let tempdir = tempdir.path().join("foo.bin");
         assure_binary_availability("0.3.0", "en", Binary::Rules, None, None, None, tempdir)?;
 
@@ -579,7 +579,9 @@ mod tests {
     fn getting_build_dir_works() -> Result<()> {
         let _ = env_logger::builder().is_test(true).try_init();
 
-        let tempdir = tempdir::TempDir::new("build_dir_test")?;
+        let tempdir = tempfile::Builder::new()
+            .prefix("build_dir_test")
+            .tempdir()?;
         let tempdir = tempdir.path();
 
         get_build_dir("en", &tempdir)?;
@@ -592,7 +594,7 @@ mod tests {
     // TODO: causes problems in CI, maybe remove `fallback_to_build_dir` altogether?
     // #[test]
     // fn binary_builder_works() -> Result<()> {
-    //     let tempdir = tempdir::TempDir::new("builder_test")?;
+    //     let tempdir = tempfile::Builder::new().prefix("builder_test").tempdir()?;
     //     let tempdir = tempdir.path();
 
     //     BinaryBuilder::new(&["en"], tempdir)
@@ -606,7 +608,7 @@ mod tests {
 
     #[test]
     fn binary_builder_works_with_released_version() -> Result<()> {
-        let tempdir = tempdir::TempDir::new("builder_test")?;
+        let tempdir = tempfile::Builder::new().prefix("builder_test").tempdir()?;
         let tempdir = tempdir.path();
 
         BinaryBuilder::new(&["en"], tempdir)
@@ -617,8 +619,8 @@ mod tests {
     }
 
     #[test]
-    fn binary_builder_works_with_smush() -> Result<()> {
-        let tempdir = tempdir::TempDir::new("builder_test")?;
+    fn binary_builder_works_with_gzip_writer() -> Result<()> {
+        let tempdir = tempfile::Builder::new().prefix("builder_test").tempdir()?;
         let tempdir = tempdir.path();
 
         BinaryBuilder::new(&["en"], tempdir)
@@ -628,11 +630,11 @@ mod tests {
                 |mut buffer, mut writer| {
                     let mut tmp = Vec::new();
                     buffer.read_to_end(&mut tmp)?;
-                    Ok(writer.write_all(&smush::encode(
-                        &tmp,
-                        smush::Codec::Gzip,
-                        smush::Quality::Default,
-                    )?)?)
+                    let mut encoder =
+                        flate2::write::GzEncoder::new(writer, flate2::Compression::default());
+                    encoder.write_all(&tmp)?;
+                    encoder.finish()?;
+                    Ok(())
                 },
                 |p| {
                     let mut path = p.as_os_str().to_os_string();
@@ -645,7 +647,8 @@ mod tests {
             .join(Path::new(&tokenizer_filename("en")))
             .with_extension("bin.gz");
         assert!(tokenizer_path.exists());
-        let decoded = smush::decode(&fs::read(tokenizer_path)?, smush::Codec::Gzip).unwrap();
+        let mut decoded = Vec::new();
+        flate2::read::GzDecoder::new(&fs::read(tokenizer_path)?[..]).read_to_end(&mut decoded)?;
 
         let _ = nlprule_030::Tokenizer::new_from(&mut decoded.as_slice()).unwrap();
 
@@ -654,7 +657,7 @@ mod tests {
 
     #[test]
     fn binary_builder_works_with_flate2() -> Result<()> {
-        let tempdir = tempdir::TempDir::new("builder_test")?;
+        let tempdir = tempfile::Builder::new().prefix("builder_test").tempdir()?;
         let tempdir = tempdir.path();
 
         let builder = BinaryBuilder::new(&["en"], tempdir)
@@ -702,14 +705,14 @@ mod tests {
 
     #[test]
     fn build_with_zstd_transform() -> Result<()> {
-        let tempdir = tempdir::TempDir::new("builder_test")?;
+        let tempdir = tempfile::Builder::new().prefix("builder_test").tempdir()?;
         let tempdir = tempdir.path();
 
         let builder = BinaryBuilder::new(&["en"], tempdir)
             .version("0.3.0")
             .transform(
                 |buffer, writer| {
-                    let data = smush::encode(buffer, smush::Codec::Zstd, smush::Quality::Maximum)?;
+                    let data = zstd::encode_all(buffer, zstd::zstd_safe::max_c_level())?;
                     writer.write_all(&data)?;
                     Ok(())
                 },
@@ -724,7 +727,7 @@ mod tests {
                 |mut buffer, mut writer| {
                     let mut tmp = Vec::new();
                     buffer.read_to_end(&mut tmp)?;
-                    let data = smush::decode(tmp.as_slice(), smush::Codec::Zstd)?;
+                    let data = zstd::decode_all(tmp.as_slice())?;
                     writer.write_all(data.as_slice())?;
                     Ok(())
                 },
