@@ -6,6 +6,19 @@ inherited 0.6.4 track this project's own release line. Each version is a top-lev
 `# <version>` heading; the Release workflow copies that section verbatim into the GitHub
 release notes (see [`docs/RELEASING.md`](docs/RELEASING.md)).
 
+# 0.16.0 (2026-12-21)
+
+### Added
+
+- **`DIALOGUE_PUNCTUATION`, on in the fiction profile.** A writemorebetter builtin (not a
+  LanguageTool rule) for the punctuation around dialogue, which no rule checked. It flags a
+  missing comma or question mark before a dialogue tag (`“That one is a pup” said Marguerite`), a
+  period where the tag needs a comma (`“It is her river.” explained Tom`), a line of dialogue
+  with no end punctuation (`“We saw it first”`), a tag that runs into a participle
+  (`Tom murmured nodding at it`), and a paragraph that ends on a tag with no period. Every
+  match has a replacement. It reads straight and curly double quotes. Rules binaries are now
+  format version 40, so the engine needs this release's data.
+
 # 0.15.3 (2026-11-29)
 
 ### Added

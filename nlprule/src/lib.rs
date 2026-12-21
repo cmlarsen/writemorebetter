@@ -229,7 +229,8 @@ pub const TOKENIZER_FORMAT_VERSION: u32 = 18;
 /// Version 37: `Spell::curated` (curated spelling suggestions) was added.
 /// Version 38: the `Readability` and `ParagraphRepeatBeginning` builtins were added.
 /// Version 39: the `ParagraphOpenerRepeat` builtin was added.
-pub const RULES_FORMAT_VERSION: u32 = 39;
+/// Version 40: the `DialoguePunctuation` builtin was added.
+pub const RULES_FORMAT_VERSION: u32 = 40;
 
 /// The longest engine version string accepted in a binary header.
 const MAX_ENGINE_VERSION_LEN: usize = 256;

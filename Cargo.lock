@@ -1276,7 +1276,7 @@ dependencies = [
 
 [[package]]
 name = "nlprule"
-version = "0.15.3"
+version = "0.16.0"
 dependencies = [
  "bimap",
  "bincode",
@@ -1317,13 +1317,13 @@ dependencies = [
 
 [[package]]
 name = "nlprule-build"
-version = "0.15.3"
+version = "0.16.0"
 dependencies = [
  "directories",
  "env_logger 0.11.12",
  "flate2",
  "fs-err 2.11.0",
- "nlprule 0.15.3",
+ "nlprule 0.16.0",
  "nlprule 0.3.0",
  "reqwest",
  "tempfile",
@@ -2893,9 +2893,9 @@ checksum = "3ad82d2a33cdc9674dc7465672f271e096168fcdbe0f799d9e6db8c5892679dc"
 
 [[package]]
 name = "writemorebetter-python"
-version = "0.15.3"
+version = "0.16.0"
 dependencies = [
- "nlprule 0.15.3",
+ "nlprule 0.16.0",
  "pyo3",
  "serde",
  "serde_json",
@@ -2904,9 +2904,9 @@ dependencies = [
 
 [[package]]
 name = "writemorebetter-style"
-version = "0.15.3"
+version = "0.16.0"
 dependencies = [
- "nlprule 0.15.3",
+ "nlprule 0.16.0",
  "regex",
  "regex-syntax 0.8.12",
  "saphyr-parser",
@@ -2917,9 +2917,9 @@ dependencies = [
 
 [[package]]
 name = "writemorebetter-swift"
-version = "0.15.3"
+version = "0.16.0"
 dependencies = [
- "nlprule 0.15.3",
+ "nlprule 0.16.0",
  "thiserror 1.0.69",
  "uniffi",
  "writemorebetter-style",
@@ -2927,10 +2927,10 @@ dependencies = [
 
 [[package]]
 name = "writemorebetter-wasm"
-version = "0.15.3"
+version = "0.16.0"
 dependencies = [
  "js-sys",
- "nlprule 0.15.3",
+ "nlprule 0.16.0",
  "serde",
  "serde_json",
  "wasm-bindgen",
