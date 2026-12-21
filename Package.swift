@@ -27,8 +27,8 @@ if FileManager.default.fileExists(atPath: localFramework) {
 } else {
     ffiTarget = .binaryTarget(
         name: "WriteMoreBetterFFI",
-        url: "https://github.com/cmlarsen/writemorebetter/releases/download/0.15.3/WriteMoreBetterFFI.xcframework.zip",
-        checksum: "71aec4e1a9d3fc878d3c636b582bdaea2da339ce132678c273cdd1171a9f3142"
+        url: "https://github.com/cmlarsen/writemorebetter/releases/download/0.16.0/WriteMoreBetterFFI.xcframework.zip",
+        checksum: "519a4c86d0c9f3bde0f1b689e2da4e16621bfef0d44b42dfd3968f02fd0fec73"
     )
 }
 
