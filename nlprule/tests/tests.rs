@@ -629,6 +629,7 @@ fn apply_profile_reports_unmatched_selectors() {
         "READABILITY_RULE_DIFFICULT",
         "PARAGRAPH_REPEAT_BEGINNING_RULE",
         "PARAGRAPH_OPENER_REPEAT",
+        "DIALOGUE_PUNCTUATION",
     ];
     assert!(rules.builtins().iter().all(|rule| rule.enabled()
         || off_by_default.contains(&rule.id())
@@ -8412,4 +8413,45 @@ fn unmatched_selectors_checks_without_changing_rules() {
     );
     let serial = Selector::try_from("STYLE/SERIAL_COMMA_ON").unwrap();
     assert!(rules.select(&serial).all(|rule| !rule.enabled()));
+}
+
+/// `DIALOGUE_PUNCTUATION` is on in the fiction profile, sees a whole paragraph, and gives spans
+/// that fit the text after multi-byte characters and line separators.
+#[test]
+fn fiction_profile_flags_dialogue_punctuation() {
+    let mut rules = Rules::new(RULES_PATH).unwrap();
+    let matches = |rules: &Rules, text: &str| -> Vec<(String, String)> {
+        rules
+            .suggest(text, &*TOKENIZER)
+            .iter()
+            .filter(|x| x.source() == "BUILTIN/DIALOGUE_PUNCTUATION")
+            .map(|x| {
+                (
+                    text[x.span().byte().clone()].to_owned(),
+                    x.replacements()[0].clone(),
+                )
+            })
+            .collect()
+    };
+    let text = "She waited\u{2026} \u{1f43f}\n\
+        \u{201c}Him. That\u{2019}s a pup\u{201d} said Marguerite.\u{2028}\
+        \u{201c}We saw it first\u{201d}\n\
+        \"It's her river.\" explained Tom.\n\
+        \u{201c}Wait\u{2014}\u{201d} Tom said.\n";
+    assert!(matches(&rules, text).is_empty());
+    rules.apply_profile(&Profile::fiction());
+    let expected = [
+        ("\u{201d}", ",\u{201d}"),
+        ("\u{201d}", ".\u{201d}"),
+        (".\"", ",\""),
+    ]
+    .map(|(a, b)| (a.to_owned(), b.to_owned()));
+    assert_eq!(matches(&rules, text), expected);
+
+    // A line with no end punctuation runs on into the next one's first sentence.
+    let line = "\u{201c}Him. That\u{2019}s a pup\u{201d} said Tom.\u{2028}\u{201c}We saw it first\u{201d}\n";
+    assert_eq!(
+        matches(&rules, &line.repeat(2)),
+        [&expected[..2], &expected[..2]].concat()
+    );
 }

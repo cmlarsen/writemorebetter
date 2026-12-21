@@ -67,7 +67,8 @@ impl Profile {
 
     /// The fiction profile: disables rules that are known to misfire on fiction drafts, and
     /// enables `EN_CONSISTENT_APOS`, which is off by default in LanguageTool, flagging only
-    /// the less common apostrophe style, and `PARAGRAPH_OPENER_REPEAT`.
+    /// the less common apostrophe style, `PARAGRAPH_OPENER_REPEAT` and
+    /// `DIALOGUE_PUNCTUATION`.
     ///
     /// The counts in the comments are how often each rule fired on the private draft
     /// corpus before tuning. This list is expected to change as the corpus grows; the
@@ -125,6 +126,9 @@ impl Profile {
                 // (writemorebetter's rule; off in the default profile). First-person and
                 // close-third drafts trip it often, on purpose: the writer judges each one.
                 "BUILTIN/PARAGRAPH_OPENER_REPEAT",
+                // Dialogue without its comma or end punctuation (writemorebetter's rule; off in the
+                // default profile, since only prose with dialogue tags needs it).
+                "BUILTIN/DIALOGUE_PUNCTUATION",
             ]
             .iter()
             .map(|selector| (*selector).to_owned())

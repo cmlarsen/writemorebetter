@@ -91,6 +91,9 @@ pub enum Builtin {
     /// Flags paragraphs that begin with the same word as one of the few before them, a
     /// writemorebetter rule. A whole-text rule: see [`crate::document`].
     ParagraphOpenerRepeat(en::ParagraphOpenerRepeat),
+    /// Flags dialogue whose punctuation is missing or wrong, e.g. `"I know" she said`, a
+    /// writemorebetter rule.
+    DialoguePunctuation(en::DialoguePunctuation),
 }
 
 impl Builtin {
@@ -124,6 +127,7 @@ impl Builtin {
             Builtin::Readability(rule) => rule.id(),
             Builtin::ParagraphRepeatBeginning(rule) => rule.id(),
             Builtin::ParagraphOpenerRepeat(rule) => rule.id(),
+            Builtin::DialoguePunctuation(rule) => rule.id(),
         }
     }
 
@@ -186,6 +190,9 @@ impl Builtin {
             ),
             Builtin::UnpairedBrackets(rule) => rule.check(sentences),
             Builtin::UnpairedQuotes(rule) => rule.check(sentences),
+            Builtin::DialoguePunctuation(rule) => {
+                rule.check_with_previous(sentences, previous.last())
+            }
             Builtin::LongSentence(rule) => sentences.iter().flat_map(|x| rule.check(x)).collect(),
             Builtin::LongParagraph(rule) => {
                 rule.check_with_previous(sentences, previous, ends_text)

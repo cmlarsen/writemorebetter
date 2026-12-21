@@ -37,7 +37,7 @@ Add the package and the two LGPL data files ([below](#data-files-and-licensing))
 
 ```swift
 // Package.swift
-.package(url: "https://github.com/cmlarsen/writemorebetter", exact: "0.15.3"),
+.package(url: "https://github.com/cmlarsen/writemorebetter", exact: "0.16.0"),
 ```
 
 ```swift
@@ -77,7 +77,7 @@ source and reference it, and ship the two LGPL data files ([below](#data-files-a
 with the app:
 
 ```xml
-<PackageReference Include="WriteMoreBetter" Version="0.15.3" />
+<PackageReference Include="WriteMoreBetter" Version="0.16.0" />
 ```
 
 ```csharp
@@ -233,8 +233,9 @@ CI and the release workflow both call it. See [`binaries/README.md`](binaries/RE
 turns off the rules that misfire on fiction voice — straight-to-curly quote and dash typography,
 dialogue informality ("gonna", "You okay?"), comma-before-"and" style, and redundancy advice. It
 also turns on `EN_CONSISTENT_APOS`, which flags the rarer style in a text that mixes straight and
-curly apostrophes, and `PARAGRAPH_OPENER_REPEAT`, which marks paragraphs that open with the same
-word as one of the three before them. See
+curly apostrophes, `PARAGRAPH_OPENER_REPEAT`, which marks paragraphs that open with the same word
+as one of the three before them, and `DIALOGUE_PUNCTUATION`, which flags dialogue without its
+comma or end punctuation. See
 [`docs/PROFILE.md`](docs/PROFILE.md).
 
 The user dictionary (`add_words` and friends) whitelists character names, invented places and

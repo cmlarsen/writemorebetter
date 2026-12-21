@@ -141,6 +141,7 @@ pub(crate) fn for_language(
                 ParagraphRepeatBeginning::new(),
             )),
             BuiltinRule::new_disabled(Builtin::ParagraphOpenerRepeat(ParagraphOpenerRepeat::new())),
+            BuiltinRule::new_disabled(Builtin::DialoguePunctuation(DialoguePunctuation::new())),
         ]),
         _ => Ok(Vec::new()),
     }
